@@ -12,7 +12,7 @@ DNS, no abre conexiones, no sale a internet.
 
 - Rust, **cero dependencias externas**: solo la biblioteca estándar, sin dependencias
   que instalar ni que mantener al día
-- Once señales con puntaje, veredicto en tres niveles
+- Once señales con puntaje, índice de riesgo 0–100, confianza y veredicto en tres niveles
 - Salida para terminal (con color) y salida JSON para máquinas
 - La misma herramienta corre en el navegador con WebAssembly
 
@@ -53,7 +53,7 @@ En Linux y macOS hay que darle permiso de ejecución: `chmod +x phishing-analyze
 ## Uso
 
 ```bash
-# los cinco casos de la demostración, con su tabla resumen
+# los seis casos de la demostración, con su tabla resumen
 target/release/phishing-analyzer --demo
 
 # un enlace suelto
@@ -76,6 +76,15 @@ target/release/phishing-analyzer --explain "http://paypa1.com/login/verify"
 
 Cada señal suma puntos. El veredicto sale del total: **5 o más = ALTO**, **3 o 4 = MEDIO**,
 **0 a 2 = BAJO**.
+
+### Puntaje y confianza
+
+El **puntaje** es un índice de riesgo de 0 a 100, no una certeza. Combina el total de puntos
+con el número de señales y nunca baja del piso de su nivel: **BAJO 0–44**, **MEDIO 45–77**,
+**ALTO 78–100**. La **confianza** indica cuánta evidencia independiente sostiene el veredicto:
+`alta` cuando hay una señal de peso 3 o un ALTO con tres o más señales; `media` cuando el
+nivel no es BAJO y hay dos señales o una de peso 2, o cuando es BAJO y hay dos señales; y
+`baja` en el resto. Un veredicto ALTO nunca lleva confianza baja.
 
 | Señal | Código | Puntos | Qué detecta |
 | --- | --- | --- | --- |
@@ -110,20 +119,22 @@ Así se detectan tanto `paypa1.com` como `paypail.com`, `paypl.com`, `paypla.com
 ## Salida real
 
 ```
-🔴 ALTO — 5 pts, 3 señales
+🔴 ALTO — 5 puntos, 3 señales
   http://paypa1.com/login/verify
   dominio: paypa1.com
+  [████████████████░░░░]   78/100  confianza alta
     +1  sin_https       No usa HTTPS: el tráfico puede interceptarse
     +1  palabra_gancho  Palabra de gancho: «login»
     +3  typosquatting   Imita a paypal.com con una diferencia mínima
 
-URL                                               NIVEL  PTS  SEÑALES
---------------------------------------------------------------------------------
-http://paypa1.com/login/verify                    ALTO     5  sin_https, palabra_gancho, typosquatting
-http://paypal.secure-verify-login.com/account     ALTO     5  sin_https, palabra_gancho, marca_falsa
-http://192.168.56.101/wp-login.php                MEDIO    4  sin_https, ip_dominio, palabra_gancho
-https://www.bancounion.com.bo/verificacion-clave  BAJO     1  palabra_gancho
-https://www.google.com                            BAJO     0
+URL                                               NIVEL  PTS  PUNT.  CONF.  SEÑALES
+----------------------------------------------------------------------------------------------
+http://paypa1.com/login/verify                    ALTO     5     78  alta   sin_https, palabra_gancho, typosquatting
+http://paypal.secure-verify-login.com/account     ALTO     5     78  alta   sin_https, palabra_gancho, marca_falsa
+http://192.168.56.101/wp-login.php                MEDIO    4     54  media  sin_https, ip_dominio, palabra_gancho
+https://www.bancounion.com.bo/verificacion-clave  BAJO     1     12  baja   palabra_gancho
+https://www.bancounion.com.bo/                    BAJO     0      0  baja
+https://www.google.com                            BAJO     0      0  baja
 ```
 
 Y la salida en JSON:
@@ -134,6 +145,8 @@ Y la salida en JSON:
   "dominio": "paypa1.com",
   "nivel": "alto",
   "puntos": 5,
+  "puntaje": 78,
+  "confianza": "alta",
   "senales": [
     { "codigo": "sin_https", "puntos": 1, "detalle": "No usa HTTPS: el tráfico puede interceptarse" },
     { "codigo": "palabra_gancho", "puntos": 1, "detalle": "Palabra de gancho: «login»" },

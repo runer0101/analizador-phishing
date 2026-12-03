@@ -38,8 +38,9 @@ el ciclo del honeypot), las diapositivas en PDF y los binarios de la release.
 ./target/release/phishing-analyzer --demo
 ```
 
-Qué debe verse: los seis casos con su puntaje y su veredicto (**ALTO**, **MEDIO**,
-**BAJO**).
+Qué debe verse: los seis casos con su índice de riesgo, su confianza y su veredicto
+(**ALTO**, **MEDIO**, **BAJO**). La barra textual y la columna `CONF.` son las que se
+explican en la demo.
 
 ```bash
 ./target/release/phishing-analyzer "http://paypa1.com/login/verify" --explain
@@ -52,7 +53,8 @@ Qué debe verse: las tres señales con su código y su puntaje, y debajo el bloq
 ./target/release/phishing-analyzer --json "http://paypa1.com/login/verify"
 ```
 
-Qué debe verse: una sola línea JSON con `url`, `dominio`, `nivel`, `puntos` y `senales`.
+Qué debe verse: una sola línea JSON con `url`, `dominio`, `nivel`, `puntos`, `puntaje`,
+`confianza` y `senales`.
 
 **Si el comando no está compilado**, se compila en el momento (10–20 s) o se usa el binario
 del pendrive:

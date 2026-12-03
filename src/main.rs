@@ -161,6 +161,18 @@ fn pintar(color: bool, codigo: &str, texto: &str) -> String {
     }
 }
 
+/// Barra textual de 20 celdas para el índice de riesgo de 0 a 100.
+fn barra_puntaje(puntaje: u32, nivel: Nivel, color: bool) -> String {
+    const ANCHO: u32 = 20;
+    let llenos = ((puntaje * ANCHO + 50) / 100) as usize;
+    let vacios = ANCHO as usize - llenos;
+    format!(
+        "[{}{}]",
+        pintar(color, nivel.color(), &"█".repeat(llenos)),
+        "░".repeat(vacios)
+    )
+}
+
 fn emoji(nivel: Nivel) -> &'static str {
     match nivel {
         Nivel::Bajo => "🟢",
@@ -189,6 +201,13 @@ fn mostrar_informe(salida: &mut impl Write, informe: &Informe, color: bool) -> i
     )?;
     writeln!(salida, "  {}", informe.url)?;
     writeln!(salida, "  dominio: {}", informe.dominio)?;
+    writeln!(
+        salida,
+        "  {}  {:>3}/100  confianza {}",
+        barra_puntaje(informe.puntaje(), informe.nivel, color),
+        informe.puntaje(),
+        informe.confianza().token()
+    )?;
 
     let ancho = informe
         .senales
@@ -221,23 +240,27 @@ fn mostrar_tabla(salida: &mut impl Write, informes: &[Informe], color: bool) -> 
 
     writeln!(
         salida,
-        "{:<ancho_url$}  {:<5}  {:>3}  SEÑALES",
+        "{:<ancho_url$}  {:<5}  {:>3}  {:>5}  {:<5}  SEÑALES",
         "URL",
         "NIVEL",
         "PTS",
+        "PUNT.",
+        "CONF.",
         ancho_url = ancho_url
     )?;
-    writeln!(salida, "{}", "-".repeat(ancho_url + 32))?;
+    writeln!(salida, "{}", "-".repeat(ancho_url + 46))?;
 
     for informe in informes {
         let nivel = pintar(color, informe.nivel.color(), informe.nivel.etiqueta());
         let codigos: Vec<&str> = informe.senales.iter().map(|senal| senal.codigo).collect();
         writeln!(
             salida,
-            "{:<ancho_url$}  {:<5}  {:>3}  {}",
+            "{:<ancho_url$}  {:<5}  {:>3}  {:>5}  {:<5}  {}",
             informe.url,
             nivel,
             informe.puntos,
+            informe.puntaje(),
+            informe.confianza().token(),
             codigos.join(", "),
             ancho_url = ancho_url
         )?;

@@ -29,6 +29,22 @@ fn la_demo_muestra_los_cinco_casos() {
 }
 
 #[test]
+fn la_demo_muestra_puntaje_y_confianza() {
+    let (codigo, salida, _) = ejecutar(&["--demo"]);
+    assert_eq!(codigo, 0);
+    assert_eq!(
+        salida.matches("/100").count(),
+        6,
+        "faltan barras de puntaje"
+    );
+    assert!(salida.contains("confianza alta"));
+    assert!(salida.contains("confianza media"));
+    assert!(salida.contains("confianza baja"));
+    assert!(salida.contains("PUNT."));
+    assert!(salida.contains("CONF."));
+}
+
+#[test]
 fn sin_argumentos_muestra_el_uso_y_falla() {
     let (codigo, salida, error) = ejecutar(&[]);
     assert_eq!(codigo, 2);
@@ -63,6 +79,8 @@ fn el_json_usa_las_claves_en_espanol() {
     let (_, salida, _) = ejecutar(&["--json", "http://paypa1.com/login/verify"]);
     assert!(salida.contains("\"dominio\":\"paypa1.com\""));
     assert!(salida.contains("\"puntos\":5"));
+    assert!(salida.contains("\"puntaje\":78"));
+    assert!(salida.contains("\"confianza\":\"alta\""));
     assert!(salida.contains("\"senales\":["));
     assert!(salida.contains("\"codigo\":\"typosquatting\""));
 }

@@ -70,11 +70,39 @@ impl Nivel {
             Nivel::Alto => "\x1b[31m",
         }
     }
+
+    /// Piso del índice de riesgo de cada nivel.
+    fn piso_puntaje(self) -> u32 {
+        match self {
+            Nivel::Bajo => 0,
+            Nivel::Medio => 45,
+            Nivel::Alto => 78,
+        }
+    }
 }
 
 impl fmt::Display for Nivel {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.etiqueta())
+    }
+}
+
+/// Confianza del veredicto según el peso de la evidencia.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Confianza {
+    Baja,
+    Media,
+    Alta,
+}
+
+impl Confianza {
+    /// Texto en minúsculas para la terminal y el JSON.
+    pub fn token(self) -> &'static str {
+        match self {
+            Confianza::Baja => "baja",
+            Confianza::Media => "media",
+            Confianza::Alta => "alta",
+        }
     }
 }
 
@@ -113,6 +141,38 @@ impl Informe {
         )
     }
 
+    /// Índice de riesgo de 0 a 100, monótono dentro de cada nivel.
+    ///
+    /// Combina los puntos con el número de señales y nunca baja del piso de su nivel.
+    pub fn puntaje(&self) -> u32 {
+        let senales = self.senales.len() as u32;
+        let bruto = self
+            .puntos
+            .saturating_mul(12)
+            .saturating_add(senales.saturating_sub(1).saturating_mul(3));
+        bruto.max(self.nivel.piso_puntaje()).min(100)
+    }
+
+    /// Confianza según el peso de la evidencia, no solo por el número de señales.
+    ///
+    /// Un veredicto MEDIO con tres señales débiles no sube a ALTA: el conteo solo
+    /// refuerza cuando el nivel ya es ALTO. Así el caso de la IP queda en MEDIA.
+    pub fn confianza(&self) -> Confianza {
+        let total = self.senales.len();
+        let hay_peso_3 = self.senales.iter().any(|senal| senal.puntos >= 3);
+        let hay_peso_2 = self.senales.iter().any(|senal| senal.puntos == 2);
+        let alta =
+            self.nivel != Nivel::Bajo && (hay_peso_3 || (self.nivel == Nivel::Alto && total >= 3));
+        let media = total >= 2 || (self.nivel != Nivel::Bajo && hay_peso_2);
+        if alta {
+            Confianza::Alta
+        } else if media {
+            Confianza::Media
+        } else {
+            Confianza::Baja
+        }
+    }
+
     /// Convierte el informe en JSON. Se hace a mano para no usar ninguna biblioteca.
     pub fn a_json(&self) -> String {
         let senales: Vec<String> = self
@@ -128,11 +188,13 @@ impl Informe {
             })
             .collect();
         format!(
-            "{{\"url\":{},\"dominio\":{},\"nivel\":{},\"puntos\":{},\"senales\":[{}]}}",
+            "{{\"url\":{},\"dominio\":{},\"nivel\":{},\"puntos\":{},\"puntaje\":{},\"confianza\":{},\"senales\":[{}]}}",
             cadena_json(&self.url),
             cadena_json(&self.dominio),
             cadena_json(self.nivel.token()),
             self.puntos,
+            self.puntaje(),
+            cadena_json(self.confianza().token()),
             senales.join(",")
         )
     }
@@ -1106,6 +1168,98 @@ mod pruebas {
         let suma: u32 = informe.senales.iter().map(|senal| senal.puntos).sum();
         assert_eq!(informe.puntos, suma);
         assert_eq!(informe.nivel, Nivel::Alto);
+    }
+
+    fn banda_de(nivel: Nivel) -> (u32, u32) {
+        match nivel {
+            Nivel::Bajo => (0, 44),
+            Nivel::Medio => (45, 77),
+            Nivel::Alto => (78, 100),
+        }
+    }
+
+    fn informe_con_pesos(pesos: &[u32]) -> Informe {
+        let puntos: u32 = pesos.iter().sum();
+        Informe {
+            url: "http://ejemplo.test/".to_string(),
+            dominio: "ejemplo.test".to_string(),
+            nivel: Nivel::desde_puntos(puntos),
+            puntos,
+            senales: pesos
+                .iter()
+                .map(|peso| Senal {
+                    codigo: "prueba",
+                    puntos: *peso,
+                    detalle: String::new(),
+                })
+                .collect(),
+        }
+    }
+
+    /// Todas las formas de sumar `puntos` con señales de 1, 2 o 3 puntos.
+    fn particiones(puntos: u32) -> Vec<Vec<u32>> {
+        fn buscar(restante: u32, maximo: u32, actual: &mut Vec<u32>, salida: &mut Vec<Vec<u32>>) {
+            if restante == 0 {
+                salida.push(actual.clone());
+                return;
+            }
+            for peso in (1..=3)
+                .rev()
+                .filter(|peso| *peso <= restante && *peso <= maximo)
+            {
+                actual.push(peso);
+                buscar(restante - peso, peso, actual, salida);
+                actual.pop();
+            }
+        }
+        let mut salida = Vec::new();
+        buscar(puntos, 3, &mut Vec::new(), &mut salida);
+        salida
+    }
+
+    #[test]
+    fn el_puntaje_respeta_la_banda_de_su_nivel_y_alto_nunca_es_baja() {
+        for puntos in 0..=12 {
+            for pesos in particiones(puntos) {
+                let informe = informe_con_pesos(&pesos);
+                let (minimo, maximo) = banda_de(informe.nivel);
+                let puntaje = informe.puntaje();
+                assert!(
+                    (minimo..=maximo).contains(&puntaje),
+                    "puntaje {puntaje} fuera de {minimo}..={maximo} para {:?} con {:?}",
+                    informe.nivel,
+                    pesos
+                );
+                if informe.nivel == Nivel::Alto {
+                    assert_ne!(
+                        informe.confianza(),
+                        Confianza::Baja,
+                        "un veredicto ALTO no puede tener confianza baja: {pesos:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn la_demo_tiene_la_confianza_prometida() {
+        let esperadas = [
+            Confianza::Alta,
+            Confianza::Alta,
+            Confianza::Media,
+            Confianza::Baja,
+            Confianza::Baja,
+            Confianza::Baja,
+        ];
+        assert_eq!(CASOS_DEMO.len(), esperadas.len());
+        for (caso, esperada) in CASOS_DEMO.iter().zip(esperadas) {
+            assert_eq!(
+                analizar(caso.url).confianza(),
+                esperada,
+                "confianza inesperada para {}",
+                caso.url
+            );
+        }
     }
 
     // ------------------------------------------------------------- robustez

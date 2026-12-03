@@ -130,6 +130,10 @@ la solución. Nunca defender más de lo que la herramienta hace.
      primera mejora pendiente.
   3. **Contexto**: que el informe diga de dónde viene el enlace y ajuste el peso según
      sea interno o externo.
+- **Cómo se lee el número.** El `puntaje` (0–100) es un índice de riesgo: combina los
+  puntos con el número de señales y nunca baja del piso de su nivel. La `confianza`
+  (`baja`, `media`, `alta`) indica cuánta evidencia independiente lo sostiene; un ALTO
+  nunca lleva confianza baja. El índice ordena la revisión, no sustituye al criterio humano.
 - **La conclusión honesta:** la regla es correcta para el caso de uso y ruidosa para otro.
   Es exactamente el tipo de límite que conviene decir en voz alta antes de que lo pregunten.
 
