@@ -65,6 +65,9 @@ target/release/phishing-analyzer --file enlaces.txt
 # lote para empresa: lee la columna «url» y escribe sitios.resultado.csv
 target/release/phishing-analyzer --csv sitios.csv
 
+# informe normal y, debajo, comparación con el sitio oficial de la marca
+target/release/phishing-analyzer --comparar "http://paypa1.com/login"
+
 # salida JSON para integrarlo con otro sistema
 target/release/phishing-analyzer --json "https://www.google.com"
 
@@ -166,6 +169,15 @@ diez dominios más repetidos— va a **stderr**, para no romper el CSV. Las fila
 malformadas se cuentan como error y no abortan el lote. El archivo de salida lleva BOM y
 neutraliza con un apóstrofo las celdas que empiezan por `=`, `+`, `-` o `@`, porque Excel
 las ejecutaría como fórmula al abrirlo.
+
+## Comparación con el sitio oficial
+
+`--comparar <url>` imprime primero el informe normal y después una sección con la marca
+vigilada, el dominio oficial y el diff carácter a carácter. La tabla de marcas y sitios
+oficiales es la misma de `datos/marcas.txt`: no hay una segunda fuente de verdad. Una
+sustitución se marca como `[1→l]`, una inserción como `[→x]` y un borrado como `[x→]`.
+Si el dominio coincide con el sitio oficial, lo dice; si no menciona ninguna marca
+vigilada, también.
 
 ### Explicar cada señal
 

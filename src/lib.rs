@@ -800,6 +800,107 @@ pub fn imita_una_marca(dominio: &str, nombre: &str) -> bool {
     distancia_levenshtein(&normalizado, &marca) <= 1
 }
 
+/// Comparación de un dominio con la marca vigilada que imita.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Comparacion {
+    pub marca: String,
+    pub oficial: String,
+    pub dominio: String,
+    /// Diff carácter a carácter: `[1→l]` es una sustitución, `[→x]` una inserción
+    /// y `[x→]` un borrado.
+    pub diff: String,
+    pub coincide: bool,
+}
+
+/// Busca una marca vigilada en el dominio y devuelve el diff contra su sitio oficial.
+pub fn comparar_con_oficial(entrada: &str) -> Option<Comparacion> {
+    let url = UrlAnalizada::parsear(entrada);
+    let dominio = url.dominio;
+    if dominio.is_empty() {
+        return None;
+    }
+
+    let mut mejor: Option<(usize, String, String)> = None;
+    for (nombre, oficial) in marcas() {
+        if dominio == *oficial || dominio.ends_with(&format!(".{oficial}")) {
+            return Some(Comparacion {
+                marca: nombre.clone(),
+                oficial: oficial.clone(),
+                dominio,
+                diff: "sin diferencias".to_string(),
+                coincide: true,
+            });
+        }
+        if !usa_nombre_de_marca(&dominio, nombre) && !imita_una_marca(&dominio, nombre) {
+            continue;
+        }
+        let primera = dominio.split('.').next().unwrap_or("");
+        let distancia = distancia_levenshtein(
+            &normalizar_homoglifos(&primera.replace('-', "").to_ascii_lowercase()),
+            &normalizar_homoglifos(&nombre.replace('-', "").to_ascii_lowercase()),
+        );
+        let candidato = (distancia, nombre.clone(), oficial.clone());
+        if mejor.as_ref().map_or(true, |actual| candidato.0 < actual.0) {
+            mejor = Some(candidato);
+        }
+    }
+
+    let (_, marca, oficial) = mejor?;
+    let diff = diff_dominios(&dominio, &oficial);
+    Some(Comparacion {
+        marca,
+        oficial,
+        dominio,
+        diff,
+        coincide: false,
+    })
+}
+
+/// Diff de dos textos con la misma idea que la distancia de edición: una sustitución
+/// cuesta uno y se prefiere a borrar y volver a insertar.
+fn diff_dominios(dominio: &str, oficial: &str) -> String {
+    let a: Vec<char> = dominio.chars().collect();
+    let b: Vec<char> = oficial.chars().collect();
+    let mut tabla = vec![vec![0usize; b.len() + 1]; a.len() + 1];
+    for (i, fila) in tabla.iter_mut().enumerate() {
+        fila[0] = i;
+    }
+    for (j, celda) in tabla[0].iter_mut().enumerate() {
+        *celda = j;
+    }
+    for i in 1..=a.len() {
+        for j in 1..=b.len() {
+            let coste = usize::from(a[i - 1] != b[j - 1]);
+            tabla[i][j] = (tabla[i - 1][j - 1] + coste)
+                .min(tabla[i - 1][j] + 1)
+                .min(tabla[i][j - 1] + 1);
+        }
+    }
+
+    let mut i = a.len();
+    let mut j = b.len();
+    let mut piezas: Vec<String> = Vec::new();
+    while i > 0 || j > 0 {
+        if i > 0 && j > 0 && a[i - 1] == b[j - 1] {
+            piezas.push(a[i - 1].to_string());
+            i -= 1;
+            j -= 1;
+        } else if i > 0 && j > 0 && tabla[i][j] == tabla[i - 1][j - 1] + 1 {
+            piezas.push(format!("[{}→{}]", a[i - 1], b[j - 1]));
+            i -= 1;
+            j -= 1;
+        } else if i > 0 && tabla[i][j] == tabla[i - 1][j] + 1 {
+            piezas.push(format!("[{}→]", a[i - 1]));
+            i -= 1;
+        } else {
+            piezas.push(format!("[→{}]", b[j - 1]));
+            j -= 1;
+        }
+    }
+    piezas.reverse();
+    piezas.concat()
+}
+
 /// Un enlace de la demostración con su veredicto esperado y la nota que se explica.
 pub struct CasoDemo {
     pub url: &'static str,
@@ -1577,6 +1678,24 @@ mod pruebas {
         assert!(json.ends_with('}'));
         assert!(json.contains("\"nivel\":\"alto\""));
         assert!(json.contains("\"codigo\":\"typosquatting\""));
+    }
+
+    #[test]
+    fn la_comparacion_marca_la_sustitucion_1_por_l() {
+        let comparacion = comparar_con_oficial("http://paypa1.com/login").unwrap();
+        assert_eq!(comparacion.dominio, "paypa1.com");
+        assert_eq!(comparacion.oficial, "paypal.com");
+        assert_eq!(comparacion.marca, "paypal");
+        assert!(!comparacion.coincide);
+        assert_eq!(comparacion.diff, "paypa[1→l].com");
+    }
+
+    #[test]
+    fn la_comparacion_reconoce_el_sitio_oficial_y_la_ausencia_de_marca() {
+        let oficial = comparar_con_oficial("https://www.paypal.com/").unwrap();
+        assert!(oficial.coincide);
+        assert_eq!(oficial.oficial, "paypal.com");
+        assert_eq!(comparar_con_oficial("https://example.com/"), None);
     }
 
     #[test]

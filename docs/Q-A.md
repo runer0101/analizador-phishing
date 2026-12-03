@@ -130,6 +130,9 @@ la solución. Nunca defender más de lo que la herramienta hace.
      primera mejora pendiente.
   3. **Contexto**: que el informe diga de dónde viene el enlace y ajuste el peso según
      sea interno o externo.
+- **Cómo se enseña el cambio.** `--comparar` no sustituye el veredicto: imprime el
+  informe normal y, debajo, el dominio oficial y el diff carácter a carácter. Reutiliza
+  la misma tabla `datos/marcas.txt`, así que no hay dos listas que se desincronicen.
 - **Cómo se lee el número.** El `puntaje` (0–100) es un índice de riesgo: combina los
   puntos con el número de señales y nunca baja del piso de su nivel. La `confianza`
   (`baja`, `media`, `alta`) indica cuánta evidencia independiente lo sostiene; un ALTO

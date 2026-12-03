@@ -2,7 +2,10 @@
 
 mod lote;
 
-use phishing_analyzer::{analizar, explicacion, Informe, Nivel, CASOS_DEMO, EXPLICACIONES};
+use phishing_analyzer::{
+    analizar, comparar_con_oficial, explicacion, Comparacion, Informe, Nivel, CASOS_DEMO,
+    EXPLICACIONES,
+};
 use std::env;
 use std::fs;
 use std::io::{self, IsTerminal, Write};
@@ -19,6 +22,7 @@ Opciones:
   --json        Imprime un arreglo JSON con un objeto por enlace
   --file RUTA   Lee los enlaces de un archivo (uno por línea; «#» inicia comentario)
   --csv RUTA    Procesa la columna «url» y escribe RUTA.resultado.csv
+  --comparar URL  Muestra el informe y lo compara con el sitio oficial de la marca
   --demo        Analiza los casos de la demostración
   --explain     Explica cada señal detectada en palabras llanas
   --no-color    Desactiva el color ANSI
@@ -32,6 +36,7 @@ struct Opciones {
     urls: Vec<String>,
     archivo: Option<PathBuf>,
     csv: Option<PathBuf>,
+    comparar: Option<String>,
     json: bool,
     demo: bool,
     explicar: bool,
@@ -58,20 +63,50 @@ fn ejecutar(argumentos: &[String]) -> Result<ExitCode, String> {
         return Ok(ExitCode::SUCCESS);
     }
 
+    let color = opciones.color && io::stdout().is_terminal() && env::var_os("NO_COLOR").is_none();
+
     if let Some(ruta) = &opciones.csv {
         if !opciones.urls.is_empty()
             || opciones.archivo.is_some()
             || opciones.demo
             || opciones.json
             || opciones.explicar
+            || opciones.comparar.is_some()
         {
             return Err(
-                "--csv no se puede combinar con URL, --file, --demo, --json ni --explain"
+                "--csv no se puede combinar con URL, --file, --demo, --json, --explain ni --comparar"
                     .to_string(),
             );
         }
         let resumen = lote::ejecutar(ruta)?;
         resumen.imprimir();
+        return Ok(ExitCode::SUCCESS);
+    }
+
+    if let Some(url) = &opciones.comparar {
+        if !opciones.urls.is_empty() || opciones.archivo.is_some() || opciones.demo || opciones.json
+        {
+            return Err(
+                "--comparar no se puede combinar con URL, --file, --demo ni --json".to_string(),
+            );
+        }
+        let informe = analizar(url);
+        let salida = io::stdout();
+        let mut salida = salida.lock();
+        mostrar_informe(&mut salida, &informe, color).map_err(|e| e.to_string())?;
+        if opciones.explicar {
+            mostrar_explicaciones(&mut salida, &informe, color).map_err(|e| e.to_string())?;
+        }
+        writeln!(salida).map_err(|e| e.to_string())?;
+        match comparar_con_oficial(url) {
+            Some(comparacion) => {
+                mostrar_comparacion(&mut salida, &comparacion, color).map_err(|e| e.to_string())?;
+            }
+            None => {
+                writeln!(salida, "  Comparación: no se detectó una marca vigilada")
+                    .map_err(|e| e.to_string())?;
+            }
+        }
         return Ok(ExitCode::SUCCESS);
     }
 
@@ -91,7 +126,6 @@ fn ejecutar(argumentos: &[String]) -> Result<ExitCode, String> {
         return Ok(ExitCode::from(2));
     }
 
-    let color = opciones.color && io::stdout().is_terminal() && env::var_os("NO_COLOR").is_none();
     let informes: Vec<Informe> = urls.iter().map(|url| analizar(url)).collect();
 
     let salida = io::stdout();
@@ -132,6 +166,7 @@ fn leer_opciones(argumentos: &[String]) -> Result<Opciones, String> {
         urls: Vec::new(),
         archivo: None,
         csv: None,
+        comparar: None,
         json: false,
         demo: false,
         explicar: false,
@@ -157,6 +192,12 @@ fn leer_opciones(argumentos: &[String]) -> Result<Opciones, String> {
                     .next()
                     .ok_or_else(|| "falta la ruta del archivo en --csv".to_string())?;
                 opciones.csv = Some(PathBuf::from(ruta));
+            }
+            "--comparar" => {
+                let url = iterador
+                    .next()
+                    .ok_or_else(|| "falta la URL en --comparar".to_string())?;
+                opciones.comparar = Some(url.to_string());
             }
             "-h" | "--help" => opciones.ayuda = true,
             otro if otro.starts_with("--") => {
@@ -253,6 +294,27 @@ fn mostrar_informe(salida: &mut impl Write, informe: &Informe, color: bool) -> i
             senal.detalle,
             ancho = ancho
         )?;
+    }
+    Ok(())
+}
+
+fn mostrar_comparacion(
+    salida: &mut impl Write,
+    comparacion: &Comparacion,
+    color: bool,
+) -> io::Result<()> {
+    writeln!(
+        salida,
+        "  {}",
+        pintar(color, "\x1b[36m", "Comparación con el sitio oficial")
+    )?;
+    writeln!(salida, "    marca: {}", comparacion.marca)?;
+    writeln!(salida, "    dominio: {}", comparacion.dominio)?;
+    writeln!(salida, "    oficial: {}", comparacion.oficial)?;
+    if comparacion.coincide {
+        writeln!(salida, "    el dominio coincide con el sitio oficial")?;
+    } else {
+        writeln!(salida, "    diff: {}", comparacion.diff)?;
     }
     Ok(())
 }

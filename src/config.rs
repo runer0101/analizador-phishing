@@ -97,6 +97,21 @@ mod pruebas {
     use super::*;
 
     #[test]
+    fn toda_marca_vigilada_tiene_sitio_oficial() {
+        let lineas: Vec<&str> = MARCAS
+            .lines()
+            .map(str::trim)
+            .filter(|linea| !linea.is_empty() && !linea.starts_with('#'))
+            .collect();
+        assert!(!lineas.is_empty(), "no hay marcas vigiladas");
+        for linea in lineas {
+            let campos = campos(linea);
+            assert_eq!(campos.len(), 2, "marca sin sitio oficial: {linea}");
+            assert!(!campos[1].is_empty(), "sitio vacío: {linea}");
+        }
+    }
+
+    #[test]
     fn las_listas_se_cargan_una_sola_vez() {
         // Primero se fuerzan las cuatro: así, a partir de aquí, ya ninguna se vuelve a
         // construir y la comparación es exacta.

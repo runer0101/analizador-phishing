@@ -57,6 +57,14 @@ Qué debe verse: las tres señales con su código y su puntaje, y debajo el bloq
 ./target/release/phishing-analyzer --csv enlaces.csv
 ```
 
+```bash
+./target/release/phishing-analyzer --comparar "http://paypa1.com/login"
+```
+
+Qué debe verse: el informe normal y, debajo, `paypa1.com` frente a `paypal.com` con el
+diff `paypa[1→l].com`. Es la demostración que conecta con la pregunta empresarial de
+«¿cómo sé qué cambió?».
+
 Qué debe verse: el resumen por stderr (filas, niveles y dominios repetidos) y
 `enlaces.resultado.csv` con una fila por enlace. Sirve para enseñar el uso empresarial sin
 depender de la red.

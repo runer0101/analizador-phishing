@@ -158,3 +158,20 @@ fn los_casos_limite_no_hacen_fallar_al_programa() {
         assert!(error.is_empty(), "entrada: {caso} → {error}");
     }
 }
+
+#[test]
+fn la_comparacion_no_sustituye_el_veredicto() {
+    let (codigo, salida, _) = ejecutar(&["--comparar", "http://paypa1.com/login", "--no-color"]);
+    assert_eq!(codigo, 0);
+    assert!(salida.contains("ALTO"), "falta el informe normal");
+    assert!(salida.contains("paypa1.com"));
+    assert!(salida.contains("paypal.com"));
+    assert!(salida.contains("diff: paypa[1→l].com"));
+}
+
+#[test]
+fn la_comparacion_avisa_cuando_no_hay_marca() {
+    let (codigo, salida, _) = ejecutar(&["--comparar", "https://example.com", "--no-color"]);
+    assert_eq!(codigo, 0);
+    assert!(salida.contains("no se detectó una marca vigilada"));
+}
