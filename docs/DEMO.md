@@ -53,6 +53,14 @@ Qué debe verse: las tres señales con su código y su puntaje, y debajo el bloq
 ./target/release/phishing-analyzer --json "http://paypa1.com/login/verify"
 ```
 
+```bash
+./target/release/phishing-analyzer --csv enlaces.csv
+```
+
+Qué debe verse: el resumen por stderr (filas, niveles y dominios repetidos) y
+`enlaces.resultado.csv` con una fila por enlace. Sirve para enseñar el uso empresarial sin
+depender de la red.
+
 Qué debe verse: una sola línea JSON con `url`, `dominio`, `nivel`, `puntos`, `puntaje`,
 `confianza` y `senales`.
 

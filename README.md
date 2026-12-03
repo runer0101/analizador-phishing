@@ -62,6 +62,9 @@ target/release/phishing-analyzer "http://paypa1.com/login/verify"
 # una lista de enlaces (uno por línea; «#» inicia comentario)
 target/release/phishing-analyzer --file enlaces.txt
 
+# lote para empresa: lee la columna «url» y escribe sitios.resultado.csv
+target/release/phishing-analyzer --csv sitios.csv
+
 # salida JSON para integrarlo con otro sistema
 target/release/phishing-analyzer --json "https://www.google.com"
 
@@ -154,6 +157,15 @@ Y la salida en JSON:
   ]
 }
 ```
+
+## Modo lote para empresa
+
+`--csv sitios.csv` lee la columna `url` y escribe `sitios.resultado.csv` con
+`url,nivel,puntaje,senales`. El resumen —filas válidas, errores, conteo por nivel y los
+diez dominios más repetidos— va a **stderr**, para no romper el CSV. Las filas vacías o
+malformadas se cuentan como error y no abortan el lote. El archivo de salida lleva BOM y
+neutraliza con un apóstrofo las celdas que empiezan por `=`, `+`, `-` o `@`, porque Excel
+las ejecutaría como fórmula al abrirlo.
 
 ### Explicar cada señal
 

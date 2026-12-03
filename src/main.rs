@@ -1,5 +1,7 @@
 //! Línea de órdenes del analizador de phishing.
 
+mod lote;
+
 use phishing_analyzer::{analizar, explicacion, Informe, Nivel, CASOS_DEMO, EXPLICACIONES};
 use std::env;
 use std::fs;
@@ -16,6 +18,7 @@ Uso:
 Opciones:
   --json        Imprime un arreglo JSON con un objeto por enlace
   --file RUTA   Lee los enlaces de un archivo (uno por línea; «#» inicia comentario)
+  --csv RUTA    Procesa la columna «url» y escribe RUTA.resultado.csv
   --demo        Analiza los casos de la demostración
   --explain     Explica cada señal detectada en palabras llanas
   --no-color    Desactiva el color ANSI
@@ -28,6 +31,7 @@ enlaces sospechosos. Solo los errores de uso devuelven 2.
 struct Opciones {
     urls: Vec<String>,
     archivo: Option<PathBuf>,
+    csv: Option<PathBuf>,
     json: bool,
     demo: bool,
     explicar: bool,
@@ -51,6 +55,23 @@ fn ejecutar(argumentos: &[String]) -> Result<ExitCode, String> {
 
     if opciones.ayuda {
         print!("{AYUDA}");
+        return Ok(ExitCode::SUCCESS);
+    }
+
+    if let Some(ruta) = &opciones.csv {
+        if !opciones.urls.is_empty()
+            || opciones.archivo.is_some()
+            || opciones.demo
+            || opciones.json
+            || opciones.explicar
+        {
+            return Err(
+                "--csv no se puede combinar con URL, --file, --demo, --json ni --explain"
+                    .to_string(),
+            );
+        }
+        let resumen = lote::ejecutar(ruta)?;
+        resumen.imprimir();
         return Ok(ExitCode::SUCCESS);
     }
 
@@ -110,6 +131,7 @@ fn leer_opciones(argumentos: &[String]) -> Result<Opciones, String> {
     let mut opciones = Opciones {
         urls: Vec::new(),
         archivo: None,
+        csv: None,
         json: false,
         demo: false,
         explicar: false,
@@ -129,6 +151,12 @@ fn leer_opciones(argumentos: &[String]) -> Result<Opciones, String> {
                     .next()
                     .ok_or_else(|| "falta la ruta del archivo en --file".to_string())?;
                 opciones.archivo = Some(PathBuf::from(ruta));
+            }
+            "--csv" => {
+                let ruta = iterador
+                    .next()
+                    .ok_or_else(|| "falta la ruta del archivo en --csv".to_string())?;
+                opciones.csv = Some(PathBuf::from(ruta));
             }
             "-h" | "--help" => opciones.ayuda = true,
             otro if otro.starts_with("--") => {
