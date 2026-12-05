@@ -51,7 +51,7 @@ fn contar(cantidad: usize, singular: &str, plural: &str) -> String {
     format!("{cantidad} {palabra}")
 }
 
-/// Procesa `entrada` y escribe `<entrada>.resultado.csv`.
+/// Procesa `entrada` y escribe `<nombre>.resultado.csv`, junto al archivo original.
 pub fn ejecutar(entrada: &Path) -> Result<Resumen, String> {
     let contenido = fs::read_to_string(entrada)
         .map_err(|e| format!("no se pudo leer {}: {e}", entrada.display()))?;

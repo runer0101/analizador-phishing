@@ -21,7 +21,7 @@ Uso:
 Opciones:
   --json        Imprime un arreglo JSON con un objeto por enlace
   --file RUTA   Lee los enlaces de un archivo (uno por línea; «#» inicia comentario)
-  --csv RUTA    Procesa la columna «url» y escribe RUTA.resultado.csv
+  --csv RUTA    Procesa la columna «url» y escribe <nombre>.resultado.csv
   --comparar URL  Muestra el informe y lo compara con el sitio oficial de la marca
   --demo        Analiza los casos de la demostración
   --explain     Explica cada señal detectada en palabras llanas
