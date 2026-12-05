@@ -329,6 +329,14 @@ puntero.
 
 ## Verificación
 
+Antes de presentar, un solo comando comprueba todo —compilación, pruebas, demo, sitio,
+inspector, sandbox, honeypot y estado de los dos repositorios— y dice si algo falla:
+
+```bash
+scripts/verificar.sh              # todo
+scripts/verificar.sh --sin-red    # sin las pruebas que necesitan internet
+```
+
 ```bash
 cargo test                                              # 65 pruebas
 cargo clippy --all-targets -- -D warnings
