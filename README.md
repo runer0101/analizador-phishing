@@ -302,3 +302,13 @@ con el nombre de una marca en un subdominio.
 
 Material para un laboratorio controlado y **autorizado**. El analizador **no abre ninguna
 conexión**: analiza texto que el usuario le entrega. No escanea ni contacta a nadie.
+
+### Si quiere usarlo en su empresa
+
+Aquí no hay red que autorizar: el analizador recibe enlaces y no establece ninguna
+conexión. Puede revisar los enlaces que hayan llegado a su equipo sin que esos enlaces
+salgan de su máquina, lo que además evita avisar al atacante de que lo detectaron.
+
+Lo que sí conviene decidir es **qué hacer con el resultado**: el veredicto es información
+para una persona, no una orden de bloquear. Un enlace en verde no es una garantía, y uno
+en rojo no es una prueba: es un motivo para mirar antes de hacer clic.
