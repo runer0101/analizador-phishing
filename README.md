@@ -195,6 +195,9 @@ El analizador mira **solo la dirección**, sin abrir el enlace. Eso tiene un pre
   `verificacion` en la ruta o con muchos guiones sale como sospechoso, aunque sea de fiar.
 - **Falsos negativos**: un phishing con dominio nuevo, limpio y corto puede salir en verde.
   Ninguna lista de reglas cubre todos los casos.
+- **Marca pegada a otra palabra**: `paypal-seguro` se detecta, `paypalseguro` no. Aceptar
+  cualquier prefijo marcaba como fraude la infraestructura real de esas marcas
+  (`googleapis.com`, `amazonaws.com`, `paypalobjects.com`).
 - **No ve la página**: un formulario falso dentro de `facebook.com` real no se detecta aquí.
 - **No comprueba nada fuera del enlace**: quién lo envía, a qué hora y desde dónde
   requeriría revisar el correo y el servidor de correo, no solo la URL.

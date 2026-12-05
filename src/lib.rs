@@ -459,11 +459,15 @@ pub fn analizar(entrada: &str) -> Informe {
     }
 
     // 10 y 11. Marcas imitadas y typosquatting.
-    for (nombre, oficial) in marcas() {
-        if dominio_minusculas == oficial.as_str()
+    // Una marca puede tener varios sitios oficiales («mercadolibre.com» y
+    // «mercadolibre.com.bo»): si el dominio es cualquiera de ellos, no se evalúa.
+    let es_sitio_oficial = marcas().iter().any(|(_, oficial)| {
+        dominio_minusculas == oficial.as_str()
             || dominio_minusculas.ends_with(&format!(".{oficial}"))
-        {
-            break; // Es el sitio oficial: no se evalúa ninguna marca.
+    });
+    for (nombre, oficial) in marcas() {
+        if es_sitio_oficial {
+            break; // Es uno de los sitios oficiales: no se evalúa ninguna marca.
         }
         if usa_nombre_de_marca(&dominio_minusculas, nombre.as_str()) {
             senales.push(Senal {
@@ -676,9 +680,15 @@ fn clave_de_marca(etiqueta: &str) -> String {
 
 /// ¿El dominio usa el nombre de una marca en alguna de sus etiquetas?
 ///
-/// La marca tiene que aparecer como **palabra completa** («paypal-seguro»,
-/// «bcp-verificar») o **al principio** de una etiqueta («paypalseguro»). Antes bastaba
-/// con que fuera una subcadena, y eso marcaba `airbnb.com` como si fuera `bnb`.
+/// La marca tiene que aparecer como **palabra completa** dentro de una etiqueta
+/// («paypal-seguro», «bcp-verificar») o **pegada a dígitos** («paypal2»). Pegada a letras
+/// no cuenta: así `applesauce.com`, `googleapis.com`, `amazonaws.com`,
+/// `microsoftonline.com` y `paypalobjects.com` —que son de esas mismas empresas— dejan de
+/// salir como suplantación.
+///
+/// Antes bastaba con que la marca fuera el principio de la etiqueta, y eso marcaba como
+/// fraude media infraestructura de las marcas vigiladas; y antes de eso bastaba una
+/// subcadena, que marcaba `airbnb.com` como si fuera `bnb`.
 pub fn usa_nombre_de_marca(dominio: &str, nombre: &str) -> bool {
     let marca = clave_de_marca(nombre);
     if marca.is_empty() {
@@ -686,14 +696,19 @@ pub fn usa_nombre_de_marca(dominio: &str, nombre: &str) -> bool {
     }
     dominio.split('.').any(|etiqueta| {
         let clave = etiqueta.to_ascii_lowercase();
-        if clave.starts_with(&marca) {
-            return true;
-        }
         // Palabras completas dentro de la etiqueta: «paypal-seguro» → «paypal».
-        clave
+        let es_palabra = clave
             .split(|caracter: char| !caracter.is_alphanumeric())
             .filter(|segmento| !segmento.is_empty())
-            .any(|segmento| clave_de_marca(segmento) == marca)
+            .any(|segmento| clave_de_marca(segmento) == marca);
+        if es_palabra {
+            return true;
+        }
+        // Marca seguida solo de dígitos: «paypal2» engaña, «paypalobjects» no.
+        match clave.strip_prefix(marca.as_str()) {
+            Some(resto) => !resto.is_empty() && resto.chars().all(|c| c.is_ascii_digit()),
+            None => false,
+        }
     })
 }
 
@@ -1625,7 +1640,7 @@ mod pruebas {
     fn las_marcas_se_siguen_detectando() {
         for url in [
             "https://paypal-seguro.com/",
-            "https://paypalseguro.com/",
+            "https://paypal2.com/",
             "https://bcp-verificar.com/",
             "https://bnb-seguro.com/",
             "https://bancoestado-verifica.com/",
@@ -1634,6 +1649,26 @@ mod pruebas {
             assert!(
                 senales.iter().any(|senal| senal.codigo == "marca_falsa"),
                 "{url} debe marcarse como marca falsa"
+            );
+        }
+    }
+
+    #[test]
+    fn una_marca_pegada_a_otra_palabra_no_se_marca() {
+        // Límite conocido y asumido: la marca tiene que ser una palabra de la etiqueta o
+        // ir seguida solo de dígitos. «paypalseguro» se parece a un ataque, pero aceptar
+        // cualquier prefijo marcaba como fraude la infraestructura real de esas marcas
+        // («googleapis», «amazonaws», «applesauce», «paypalobjects»).
+        for url in [
+            "https://paypalseguro.com/",
+            "https://googleapis.com/",
+            "https://amazonaws.com/",
+            "https://applesauce.com/",
+        ] {
+            let senales = analizar(url).senales;
+            assert!(
+                !senales.iter().any(|senal| senal.codigo == "marca_falsa"),
+                "{url} no debe marcarse como marca falsa"
             );
         }
     }

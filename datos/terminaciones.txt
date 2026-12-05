@@ -12,3 +12,15 @@
 .link
 .work
 .rest
+.online
+.site
+.website
+.store
+.shop
+.live
+.fun
+.monster
+.cf
+.ga
+.ml
+.gq

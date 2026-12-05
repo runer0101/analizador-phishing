@@ -14,3 +14,17 @@ bnb | bnb.com.bo
 bancounion | bancounion.com.bo
 mercantilsantacruz | mercantilsantacruz.com.bo
 bancoestado | bancoestado.com.bo
+tigo | tigo.com.bo
+entel | entel.bo
+ypfb | ypfb.gob.bo
+mercadolibre | mercadolibre.com
+mercadolibre | mercadolibre.com.bo
+bancofortaleza | bancofortaleza.com.bo
+bmsc | bmsc.com.bo
+bancofie | bancofie.com.bo
+prodem | prodem.com.bo
+fassil | fassil.com.bo
+netflix | netflix.com
+instagram | instagram.com
+tiktok | tiktok.com
+dhl | dhl.com
