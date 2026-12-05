@@ -29,7 +29,9 @@ vivo desde un laboratorio local, con `scripts/demo.sh`.
 
 ## Instalación
 
-Hace falta Rust 1.74 o superior. Nada más: sin Python, sin Docker, sin red.
+Para **usar** el binario descargado no hay que instalar nada más que el propio archivo.
+Para **compilarlo desde el código** hace falta Rust 1.74 o superior, y nada más: sin
+Python, sin Docker, sin red.
 
 ```bash
 git clone https://github.com/runer0101/analizador-phishing.git
@@ -210,6 +212,20 @@ página una vez cargada.
 - `src/wasm.rs` es toda la frontera con JavaScript: cuatro funciones para reservar
   memoria, analizar el enlace y devolver la memoria.
 - `site/` es la página (HTML, CSS y JavaScript).
+
+Para verla en local hay que servirla por HTTP: el navegador no carga el módulo
+WebAssembly desde una dirección `file://`. Con cualquier servidor estático sirve:
+
+```bash
+cd site
+python3 -m http.server 8765   # abrir http://127.0.0.1:8765/
+```
+
+Si no hay Python: `php -S 127.0.0.1:8765`, `npx http-server -p 8765` o la demo publicada
+en <https://runer0101.github.io/analizador-phishing/>. Para recompilar el módulo hace falta
+el destino de compilación: `rustup target add wasm32-unknown-unknown` y
+`cargo build --lib --release --target wasm32-unknown-unknown`. No hace falta instalar nada
+para usar el analizador desde la terminal: el binario de la release funciona solo.
 
 ![Captura de la demo en el navegador](docs/captura-demo.png)
 
