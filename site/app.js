@@ -43,6 +43,14 @@ const listaCasos = document.getElementById("casos");
 let modulo = null;
 
 async function iniciar() {
+  // Abrir este archivo con doble clic (file://) no carga el wasm: el navegador lo
+  // bloquea. Sin este aviso la página se queda en «Cargando…» delante del público.
+  if (location.protocol === "file:") {
+    estado.textContent =
+      "Esta demo necesita servirse por HTTP: abre la carpeta site/ con un servidor local, por ejemplo «python3 -m http.server 8765».";
+    estado.classList.add("error");
+    return;
+  }
   estado.textContent = "Cargando el motor de análisis…";
   const respuesta = await fetch("phishing_analyzer.wasm");
   const bytes = await respuesta.arrayBuffer();
