@@ -15,3 +15,7 @@ crate-type = ["cdylib", "rlib"]
 [[bin]]
 name = "phishing-analyzer"
 path = "src/main.rs"
+
+[[bin]]
+name = "phishing-inspector"
+path = "src/inspector.rs"

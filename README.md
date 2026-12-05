@@ -205,6 +205,35 @@ El analizador mira **solo la dirección**, sin abrir el enlace. Eso tiene un pre
 Por eso la conclusión correcta no es «esto es phishing», sino **«esto merece revisión
 humana»**.
 
+## El inspector dinámico
+
+El analizador **nunca abre** el enlace. Cuando hace falta saber **a dónde lleva de
+verdad**, hay un segundo binario que sí lo abre, y solo dentro de una jaula:
+
+```bash
+cargo build --release
+scripts/aislar.sh http://acortador.example/abc
+```
+
+Sigue hasta cinco redirecciones validando cada salto, muestra estado, IP y servidor de
+cada uno, avisa si el certificado es inválido y termina con el veredicto estático del
+destino final.
+
+**Guardas**, porque abre conexiones:
+
+- Solo `http` y `https`: nunca `file:`, `ftp:`, `data:` ni `javascript:`.
+- **Ninguna dirección privada, loopback ni link-local.** Un enlace no puede usar esta
+  herramienta para mirar dentro de la red de quien la ejecuta, ni alcanzar los metadatos
+  de una nube (`169.254.169.254`).
+- La dirección IP validada es la que se usa (`--resolve`): otra resolución no puede cambiar
+  el destino por debajo.
+- Se ejecuta con `bwrap`: sin `HOME`, sin tus archivos y con espacio de procesos propio.
+  **Sin el aislador, el binario se niega a arrancar.**
+- No ejecuta JavaScript ni interpreta el contenido de la página.
+
+Requiere `curl` y `bubblewrap` en el sistema. El analizador estático sigue sin necesitar
+nada: esta pieza es la única que toca la red.
+
 ## La demo del navegador
 
 El motor de reglas está compilado a **WebAssembly**: la página analiza el enlace en el

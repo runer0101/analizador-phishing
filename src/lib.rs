@@ -18,6 +18,7 @@
 use std::fmt;
 
 pub mod config;
+pub mod dinamico;
 
 use config::{acortadores, marcas, palabras_gancho, terminaciones};
 
