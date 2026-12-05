@@ -225,6 +225,7 @@ analizador-phishing/
 ├── datos/            # las cuatro listas, en texto plano (embebidas con include_str!)
 ├── tests/cli.rs      # pruebas de la CLI: códigos de salida y formato
 ├── site/             # la demo en el navegador (HTML, CSS, JS)
+│   └── phishing_analyzer.wasm # motor compilado; regenerar al cambiar src/
 ├── .github/workflows/
 │   ├── ci.yml        # formato, lints, pruebas y compilación del wasm
 │   ├── pages.yml     # publica la demo en GitHub Pages
@@ -236,7 +237,7 @@ analizador-phishing/
 │   ├── Q-A.md            # preguntas del jurado y respuestas
 │   ├── DIAPOSITIVAS.md   # diapositivas 1 a 5
 │   ├── ENSAYO.md         # ensayo sin internet y plan B
-│   ├── CHECKLIST-EXPOSICION.md # los diez puntos del día de la exposición
+│   ├── CHECKLIST-EXPOSICION.md # los once puntos del día de la exposición
 │   └── captura-demo.png  # captura real de la demo en el navegador
 └── scripts/
     ├── demo.sh          # la demostración del analizador en un comando
