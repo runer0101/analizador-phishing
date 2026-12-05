@@ -165,18 +165,36 @@ fn imprimir_tabla(inspeccion: &phishing_analyzer::dinamico::Inspeccion, original
         }
     }
 
+    if let Some(nota) = &inspeccion.nota {
+        println!("\n⚠ {nota}");
+    }
+
     let final_url = &inspeccion.final_url;
     if inspeccion.saltos.len() > 1 {
         println!("\nDestino final: {final_url}");
     }
 
+    // Cambiar de dominio al redirigir es la señal más útil de un acortador o de un salto
+    // a otro sitio: conviene verlo sin tener que comparar a ojo.
+    let inicial = analizar(original);
+    let final_analisis = analizar(final_url);
+    if !inicial.dominio.is_empty()
+        && !final_analisis.dominio.is_empty()
+        && inicial.dominio != final_analisis.dominio
+    {
+        println!(
+            "⚠ El destino final está en otro dominio: {} → {}",
+            inicial.dominio, final_analisis.dominio
+        );
+    }
+
     // El veredicto estático del destino final: las dos piezas juntas.
     let informe = analizar(final_url);
     println!(
-        "\nAnálisis estático del destino: {} — {} puntos, {} señales, {}/100",
+        "\nAnálisis estático del destino: {} — {}, {}, {}/100",
         informe.nivel.etiqueta(),
-        informe.puntos,
-        informe.senales.len(),
+        contado(informe.puntos, "punto", "puntos"),
+        contado(informe.senales.len() as u32, "señal", "señales"),
         informe.puntaje()
     );
     for senal in &informe.senales {
@@ -205,10 +223,11 @@ fn imprimir_json(inspeccion: &phishing_analyzer::dinamico::Inspeccion, original:
         })
         .collect();
     println!(
-        "{{\"url\":{},\"saltos\":[{}],\"final\":{},\"estatico\":{{\"nivel\":\"{}\",\"puntos\":{},\"puntaje\":{}}}}}",
+        "{{\"url\":{},\"saltos\":[{}],\"final\":{},\"nota\":{},\"estatico\":{{\"nivel\":\"{}\",\"puntos\":{},\"puntaje\":{}}}}}",
         json(original),
         saltos.join(","),
         json(&inspeccion.final_url),
+        opcional(&inspeccion.nota),
         informe.nivel.token(),
         informe.puntos,
         informe.puntaje()
@@ -230,6 +249,15 @@ fn json(valor: &str) -> String {
     }
     salida.push('"');
     salida
+}
+
+/// «1 punto» y «2 puntos», sin el «1 puntos» que canta en una presentación.
+fn contado(cantidad: u32, singular: &str, plural: &str) -> String {
+    if cantidad == 1 {
+        format!("{cantidad} {singular}")
+    } else {
+        format!("{cantidad} {plural}")
+    }
 }
 
 fn opcional(valor: &Option<String>) -> String {

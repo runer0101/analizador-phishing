@@ -17,8 +17,10 @@ use std::process::Command;
 
 /// Cuántas redirecciones se siguen como máximo.
 pub const MAX_SALTOS: usize = 5;
-/// Segundos por salto, de reloj total.
+/// Segundos por salto.
 pub const TIEMPO_MAXIMO: u32 = 10;
+/// Segundos para la cadena entera: cinco saltos de diez serían cincuenta.
+pub const TIEMPO_TOTAL: u64 = 20;
 /// Bytes de cuerpo que se aceptan antes de cortar la conexión.
 pub const TAMANO_MAXIMO: u64 = 1_048_576;
 /// Agente con el que se presenta: identificable y honesto.
@@ -50,6 +52,8 @@ pub struct Salto {
 pub struct Inspeccion {
     pub saltos: Vec<Salto>,
     pub final_url: String,
+    /// Qué cortó la cadena, si algo la cortó: un bucle o el tope de saltos.
+    pub nota: Option<String>,
 }
 
 /// Qué destinos se permiten. Por defecto, ninguno privado.
@@ -241,7 +245,7 @@ fn cabecera(cabeceras: &str, nombre: &str) -> Option<String> {
 /// `inseguro` desactiva la validación del certificado: solo se usa para volver a pedir el
 /// salto cuando el certificado es realmente inválido, y así saber igual a dónde lleva.
 /// Argumentos comunes de curl: lo que no depende de si se captura el cuerpo.
-fn comando_curl(destino: &Destino, url: &str) -> Command {
+fn comando_curl(destino: &Destino) -> Command {
     let mut comando = Command::new("curl");
     comando.args([
         "--silent",
@@ -268,7 +272,6 @@ fn comando_curl(destino: &Destino, url: &str) -> Command {
         "--dump-header",
         "-",
     ]);
-    comando.arg(url);
     comando
 }
 
@@ -277,7 +280,7 @@ fn ejecutar_curl(
     url: &str,
     inseguro: bool,
 ) -> Result<std::process::Output, String> {
-    let mut comando = comando_curl(destino, url);
+    let mut comando = comando_curl(destino);
     comando.args([
         "--output",
         "/dev/null",
@@ -287,6 +290,11 @@ fn ejecutar_curl(
     if inseguro {
         comando.arg("--insecure");
     }
+    // `--` termina las opciones justo antes de la URL: una dirección que empiece por «-»
+    // no puede colarse como argumento de curl. Tiene que ir al final o curl no ve las
+    // opciones que van detrás.
+    comando.arg("--");
+    comando.arg(url);
     comando
         .output()
         .map_err(|e| format!("no se pudo ejecutar curl: {e}. ¿Está instalado?"))
@@ -340,10 +348,37 @@ fn resolve(host: &str, puerto: u16, ip: IpAddr) -> String {
 
 /// Sigue el enlace salto a salto, validando cada destino antes de abrirlo.
 pub fn inspeccionar(entrada: &str, politica: Politica) -> Result<Inspeccion, String> {
+    let inicio = std::time::Instant::now();
     let mut url = entrada.trim().to_string();
     let mut saltos: Vec<Salto> = Vec::new();
+    let mut visitadas: Vec<String> = Vec::new();
+    let mut nota: Option<String> = None;
 
-    for _ in 0..=MAX_SALTOS {
+    loop {
+        if inicio.elapsed() > std::time::Duration::from_secs(TIEMPO_TOTAL) {
+            return Err(format!(
+                "la cadena tardó más de {TIEMPO_TOTAL} segundos en total: se corta"
+            ));
+        }
+
+        // Un bucle de redirecciones es un ataque en sí: agota el tiempo de quien mira.
+        // El fragmento no cuenta (no llega al servidor).
+        let huella = url.split('#').next().unwrap_or(&url).to_ascii_lowercase();
+        if visitadas.contains(&huella) {
+            nota = Some(format!(
+                "el enlace se redirige a sí mismo: bucle detectado en {url}"
+            ));
+            break;
+        }
+        visitadas.push(huella);
+
+        if saltos.len() > MAX_SALTOS {
+            nota = Some(format!(
+                "el enlace encadena más de {MAX_SALTOS} redirecciones: se deja de seguir"
+            ));
+            break;
+        }
+
         let destino = validar_destino(&url, politica)?;
         let salto = pedir(&destino, &url)?;
         let siguiente = salto.location.clone();
@@ -354,21 +389,23 @@ pub fn inspeccionar(entrada: &str, politica: Politica) -> Result<Inspeccion, Str
             (true, Some(location)) => {
                 url = resolver_location(&url, &location)?;
             }
+            (true, None) => {
+                nota = Some("el servidor respondió una redirección sin destino".to_string());
+                break;
+            }
             _ => break,
         }
-    }
-
-    if saltos.len() > MAX_SALTOS {
-        return Err(format!(
-            "el enlace encadena más de {MAX_SALTOS} redirecciones: no se sigue más"
-        ));
     }
 
     let final_url = saltos
         .last()
         .map(|salto| salto.url.clone())
         .unwrap_or_else(|| url.clone());
-    Ok(Inspeccion { saltos, final_url })
+    Ok(Inspeccion {
+        saltos,
+        final_url,
+        nota,
+    })
 }
 
 /// Sigue el enlace y descarga el cuerpo del último salto, acotado por [`TAMANO_MAXIMO`].
@@ -392,16 +429,18 @@ pub fn descargar_html(url: &str, politica: Politica) -> Result<(Inspeccion, Vec<
         .ok_or_else(|| "ruta temporal inválida".to_string())?
         .to_string();
 
-    let mut comando = comando_curl(&destino, &inspeccion.final_url);
-    comando.args(["--output", &ruta_texto]);
+    let mut comando = comando_curl(&destino);
+    comando.args(["--output", &ruta_texto, "--"]);
+    comando.arg(&inspeccion.final_url);
     let salida = comando
         .output()
         .map_err(|e| format!("no se pudo descargar: {e}"))?;
 
     // 60 es «certificado no verificable»: se repite sin validar para poder renderizar.
     if salida.status.code() == Some(60) {
-        let mut reintento = comando_curl(&destino, &inspeccion.final_url);
-        reintento.args(["--insecure", "--output", &ruta_texto]);
+        let mut reintento = comando_curl(&destino);
+        reintento.args(["--insecure", "--output", &ruta_texto, "--"]);
+        reintento.arg(&inspeccion.final_url);
         let _ = reintento.output();
     } else if !salida.status.success() {
         let error = String::from_utf8_lossy(&salida.stderr);
