@@ -12,7 +12,8 @@
 //! ```
 
 use phishing_analyzer::analizar;
-use phishing_analyzer::dinamico::{inspeccionar, Politica, MAX_SALTOS};
+use phishing_analyzer::dinamico::{descargar_html, inspeccionar, Politica, MAX_SALTOS};
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 const AYUDA: &str = "\
@@ -24,6 +25,7 @@ Uso:
 
 Opciones:
   --json        Salida JSON en vez de tabla
+  --guardar-html RUTA  Guarda el cuerpo final en RUTA (para el sandbox)
   -h, --help    Esta ayuda
 
 Solo abre enlaces http y https, nunca direcciones de red privada, y no ejecuta el
@@ -38,14 +40,35 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
-    let url = match args.iter().find(|a| !a.starts_with('-')) {
-        Some(url) => url.clone(),
+    let mut url: Option<String> = None;
+    let mut json = false;
+    let mut guardar_html: Option<PathBuf> = None;
+    let mut indice = 0;
+    while indice < args.len() {
+        match args[indice].as_str() {
+            "--json" => json = true,
+            "--guardar-html" => match args.get(indice + 1) {
+                Some(ruta) => {
+                    guardar_html = Some(PathBuf::from(ruta));
+                    indice += 1;
+                }
+                None => {
+                    eprintln!("phishing-inspector: --guardar-html necesita una ruta");
+                    return ExitCode::from(2);
+                }
+            },
+            otro if otro.starts_with('-') => {}
+            otro => url = Some(otro.to_string()),
+        }
+        indice += 1;
+    }
+    let url = match url {
+        Some(url) => url,
         None => {
             eprintln!("phishing-inspector: falta la URL");
             return ExitCode::from(2);
         }
     };
-    let json = args.iter().any(|a| a == "--json");
 
     if !esta_aislado() {
         eprintln!(
@@ -60,6 +83,35 @@ fn main() -> ExitCode {
     }
 
     let politica = Politica::default();
+
+    // Modo descarga: guarda el cuerpo final para que el navegador lo renderice sin red.
+    if let Some(ruta) = guardar_html {
+        return match descargar_html(&url, politica) {
+            Ok((inspeccion, cuerpo)) => {
+                if let Err(error) = std::fs::write(&ruta, &cuerpo) {
+                    eprintln!(
+                        "phishing-inspector: no se pudo escribir {}: {error}",
+                        ruta.display()
+                    );
+                    return ExitCode::from(2);
+                }
+                if !json {
+                    println!(
+                        "Guardado {} ({} bytes) desde {}",
+                        ruta.display(),
+                        cuerpo.len(),
+                        inspeccion.final_url
+                    );
+                }
+                ExitCode::SUCCESS
+            }
+            Err(error) => {
+                eprintln!("phishing-inspector: {error}");
+                ExitCode::from(2)
+            }
+        };
+    }
+
     match inspeccionar(&url, politica) {
         Ok(inspeccion) => {
             if json {

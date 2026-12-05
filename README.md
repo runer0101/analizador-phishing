@@ -231,8 +231,26 @@ destino final.
   **Sin el aislador, el binario se niega a arrancar.**
 - No ejecuta JavaScript ni interpreta el contenido de la página.
 
-Requiere `curl` y `bubblewrap` en el sistema. El analizador estático sigue sin necesitar
-nada: esta pieza es la única que toca la red.
+### El sandbox, sin red
+
+Cuando hace falta ver **cómo se ve** la página y qué formulario pide:
+
+```bash
+scripts/sandbox.sh http://acortador.example/abc /tmp/salida
+```
+
+Deja tres archivos: `pagina.html` (lo que sirvió el destino), `dom.html` (después de
+ejecutar su JavaScript) y `captura.png`.
+
+Funciona en dos fases, cada una en su propia jaula: primero el inspector sigue el enlace
+con red y guarda el cuerpo; después Chromium abre ese archivo local **sin ninguna salida de
+red**. Así el JavaScript del atacante sí se ejecuta —se ve el formulario, se ve la
+captura— pero no puede llamar a casa ni mirar la red de quien analiza. Es más seguro que
+dejar al navegador resolver el enlace por su cuenta.
+
+Requiere `curl`, `bubblewrap` y un Chromium (`CHROMIUM=/ruta/al/chrome` si no está en las
+rutas habituales). El analizador estático sigue sin necesitar nada: estas piezas son las
+únicas que tocan la red.
 
 ## La demo del navegador
 

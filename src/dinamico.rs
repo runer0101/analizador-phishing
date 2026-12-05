@@ -240,11 +240,8 @@ fn cabecera(cabeceras: &str, nombre: &str) -> Option<String> {
 ///
 /// `inseguro` desactiva la validación del certificado: solo se usa para volver a pedir el
 /// salto cuando el certificado es realmente inválido, y así saber igual a dónde lleva.
-fn ejecutar_curl(
-    destino: &Destino,
-    url: &str,
-    inseguro: bool,
-) -> Result<std::process::Output, String> {
+/// Argumentos comunes de curl: lo que no depende de si se captura el cuerpo.
+fn comando_curl(destino: &Destino, url: &str) -> Command {
     let mut comando = Command::new("curl");
     comando.args([
         "--silent",
@@ -270,6 +267,18 @@ fn ejecutar_curl(
         &resolve(&destino.host, destino.puerto, destino.ip),
         "--dump-header",
         "-",
+    ]);
+    comando.arg(url);
+    comando
+}
+
+fn ejecutar_curl(
+    destino: &Destino,
+    url: &str,
+    inseguro: bool,
+) -> Result<std::process::Output, String> {
+    let mut comando = comando_curl(destino, url);
+    comando.args([
         "--output",
         "/dev/null",
         "--write-out",
@@ -278,7 +287,6 @@ fn ejecutar_curl(
     if inseguro {
         comando.arg("--insecure");
     }
-    comando.arg(url);
     comando
         .output()
         .map_err(|e| format!("no se pudo ejecutar curl: {e}. ¿Está instalado?"))
@@ -361,4 +369,50 @@ pub fn inspeccionar(entrada: &str, politica: Politica) -> Result<Inspeccion, Str
         .map(|salto| salto.url.clone())
         .unwrap_or_else(|| url.clone());
     Ok(Inspeccion { saltos, final_url })
+}
+
+/// Sigue el enlace y descarga el cuerpo del último salto, acotado por [`TAMANO_MAXIMO`].
+///
+/// El cuerpo se entrega al navegador como archivo local y nunca se pide desde el navegador:
+/// así el JavaScript de la página se ejecuta, pero no puede llamar a casa ni mirar la red.
+pub fn descargar_html(url: &str, politica: Politica) -> Result<(Inspeccion, Vec<u8>), String> {
+    let inspeccion = inspeccionar(url, politica)?;
+    let destino = validar_destino(&inspeccion.final_url, politica)?;
+
+    let ruta = std::env::temp_dir().join(format!(
+        "phishing-inspector-{}-{}.html",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
+    ));
+    let ruta_texto = ruta
+        .to_str()
+        .ok_or_else(|| "ruta temporal inválida".to_string())?
+        .to_string();
+
+    let mut comando = comando_curl(&destino, &inspeccion.final_url);
+    comando.args(["--output", &ruta_texto]);
+    let salida = comando
+        .output()
+        .map_err(|e| format!("no se pudo descargar: {e}"))?;
+
+    // 60 es «certificado no verificable»: se repite sin validar para poder renderizar.
+    if salida.status.code() == Some(60) {
+        let mut reintento = comando_curl(&destino, &inspeccion.final_url);
+        reintento.args(["--insecure", "--output", &ruta_texto]);
+        let _ = reintento.output();
+    } else if !salida.status.success() {
+        let error = String::from_utf8_lossy(&salida.stderr);
+        let _ = std::fs::remove_file(&ruta);
+        return Err(format!("no se pudo descargar el cuerpo: {}", error.trim()));
+    }
+
+    let cuerpo = std::fs::read(&ruta).unwrap_or_default();
+    let _ = std::fs::remove_file(&ruta);
+    if cuerpo.is_empty() {
+        return Err("el destino no devolvió contenido".to_string());
+    }
+    Ok((inspeccion, cuerpo))
 }

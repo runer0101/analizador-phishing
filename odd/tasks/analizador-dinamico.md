@@ -28,7 +28,10 @@ Documento vivo: se actualiza con cada tarea cerrada.
   **Hecho:** `src/dinamico.rs`, `src/inspector.rs`, `tests/dinamico.rs` (6 pruebas).
 - **T2** — `scripts/aislar.sh` con `bwrap`; el binario comprueba el aislamiento de verdad
   (`/proc/1` no es el init del host) y se niega sin él. **Hecho.**
-- **T3** — sandbox con navegador real en perfil desechable (S2.2).
+- **T3** — sandbox con navegador real en perfil desechable (S2.2). **Hecho:**
+  `src/dinamico.rs::descargar_html`, `--guardar-html` en el binario y `scripts/sandbox.sh`
+  en dos fases (con red / sin red). Verificado: el JavaScript se ejecuta y la jaula sin red
+  no tiene salida (curl dentro devuelve 000).
 - **T4** — documentación, README y material de exposición de la pieza nueva.
 
 ## Log
@@ -39,3 +42,6 @@ Documento vivo: se actualiza con cada tarea cerrada.
 - **L3** — decisiones técnicas de T1/T2: `curl` como cliente (no hay TLS en la biblioteca
   estándar), la IP validada se fija con `--resolve` contra el rebinding, y el aislamiento se
   comprueba leyendo `/proc/1/comm` dentro de `bwrap --unshare-pid`, no con una variable.
+- **L4** — T3 en dos fases: el navegador no resuelve el enlace. Lo descarga el inspector,
+  que ya valida destinos, y Chromium renderiza el archivo local con `--unshare-net`. Es la
+  única forma de ejecutar el JavaScript del atacante sin darle una red que escanear.
