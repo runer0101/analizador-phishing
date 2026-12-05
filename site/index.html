@@ -147,6 +147,20 @@
 
 </main>
 
+  <section class="panel" aria-labelledby="titulo-inspector">
+    <h2 id="titulo-inspector">¿Y a dónde lleva de verdad?</h2>
+    <p class="nota">Esta página <strong>no abre nunca</strong> el enlace: lo lee como texto. Cuando hace
+      falta saber a dónde va, hay una segunda herramienta, el inspector dinámico, que sí lo abre
+      dentro de una jaula, con la red local prohibida y sin ejecutar su JavaScript contra nadie.</p>
+    <pre class="codigo"><code># sigue la cadena de redirecciones, dentro de un aislador
+scripts/aislar.sh http://acortador.ejemplo/abc
+
+# y si hace falta ver la página, sin darle red al navegador
+scripts/sandbox.sh http://acortador.ejemplo/abc /tmp/salida</code></pre>
+    <p class="nota">El analizador estático es el primer filtro, el que no cuesta nada y no toca la red.
+      El inspector es el segundo, y solo para lo que ya interesa.</p>
+  </section>
+
 <footer class="pie">
   <div class="contenedor">
     <p>Herramienta propia escrita en Rust, sin dependencias externas.
