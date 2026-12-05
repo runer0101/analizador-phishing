@@ -10,6 +10,10 @@ Herramienta de seguridad para analizar enlaces sospechosos: **lee el enlace como
 devuelve un veredicto de riesgo con el motivo de cada señal. **Nunca visita la URL**: no pide
 DNS, no abre conexiones, no sale a internet.
 
+El repositorio incluye además `phishing-inspector`, una segunda pieza para cuando hace falta
+saber **a dónde lleva** el enlace: lo abre dentro de una jaula, con la red local prohibida.
+Este binario no necesita nada de eso, porque nunca abre una conexión.
+
 - Rust, **cero dependencias externas**: solo la biblioteca estándar, sin dependencias
   que instalar ni que mantener al día
 - Once señales con puntaje, índice de riesgo 0–100, confianza y veredicto en tres niveles
@@ -287,9 +291,16 @@ analizador-phishing/
 │   ├── lib.rs        # motor de reglas, análisis del enlace y veredicto
 │   ├── main.rs       # CLI: tabla, JSON, archivos y modo demostración
 │   ├── config.rs     # carga de las listas (una sola vez, con OnceLock)
-│   └── wasm.rs       # frontera WebAssembly para la demo del navegador
+│   ├── wasm.rs       # frontera WebAssembly para la demo del navegador
+│   ├── dinamico.rs   # inspector: guardas de destino y cadena de redirecciones
+│   └── inspector.rs  # binario phishing-inspector: se niega a correr sin jaula
 ├── datos/            # las cuatro listas, en texto plano (embebidas con include_str!)
-├── tests/cli.rs      # pruebas de la CLI: códigos de salida y formato
+├── tests/
+│   ├── cli.rs        # pruebas de la CLI: códigos de salida y formato
+│   ├── dinamico.rs   # guardas: redes privadas, esquemas, Location
+│   ├── inspector_red.rs # cadena de saltos y bucles contra un servidor local
+│   └── marcas.rs     # la marca como palabra, no como prefijo
+├── odd/tasks/        # registro de las tareas grandes del proyecto
 ├── site/             # la demo en el navegador (HTML, CSS, JS)
 │   └── phishing_analyzer.wasm # motor compilado; regenerar al cambiar src/
 ├── .github/workflows/
@@ -307,6 +318,9 @@ analizador-phishing/
 │   └── captura-demo.png  # captura real de la demo en el navegador
 └── scripts/
     ├── demo.sh          # la demostración del analizador en un comando
+    ├── aislar.sh        # ejecuta el inspector dentro de bwrap
+    ├── sandbox.sh       # renderiza la página en Chromium, sin red
+    ├── verificar.sh     # comprueba todo antes de presentar
     └── estres-wasm.mjs  # test de fuga de memoria del módulo WebAssembly
 ```
 
@@ -318,9 +332,10 @@ archivo suelto al ejecutar el programa.
 
 | Archivo | Contenido | Formato |
 | --- | --- | --- |
-| `datos/palabras_gancho.txt` | 30 palabras de gancho | una por línea |
+| `datos/marcas.txt` | 26 marcas vigiladas, cada una con su sitio oficial | `marca \| sitio oficial` |
+| `datos/palabras_gancho.txt` | 56 palabras de gancho | una por línea |
 | `datos/acortadores.txt` | 10 acortadores | uno por línea |
-| `datos/terminaciones.txt` | 10 terminaciones poco confiables | una por línea |
+| `datos/terminaciones.txt` | 22 terminaciones poco confiables | una por línea |
 | `datos/marcas.txt` | 12 marcas con su sitio oficial | `marca \| sitio` |
 
 En todas: las líneas que empiezan con `#` son comentarios. Cada lista se lee **una sola

@@ -129,6 +129,31 @@ Lo que hay que señalar, en orden:
 
 ---
 
+## Demo 4 · Inspector dinámico (1 minuto, opcional)
+
+> Solo si la sala tiene red y el equipo tiene `bwrap`. Si falla cualquiera de las dos, se
+> cuenta con palabras y se pasa a la demo siguiente. No es la demo principal.
+
+```bash
+scripts/aislar.sh http://acortador.ejemplo/abc
+```
+
+**Qué debe verse:** la lista de saltos con su código de estado, la IP de cada uno, el aviso si
+cambia de dominio o si el certificado está roto, y al final el veredicto del destino.
+
+**Qué decir:** «Esto abre el enlace, pero dentro de una jaula: sin mis archivos, sin mi red
+local y sin poder alcanzar los metadatos de ninguna nube. Y el binario se niega a arrancar si
+no está dentro».
+
+**Plan B si no hay red en la sala:**
+
+```bash
+scripts/aislar.sh http://127.0.0.1:8080/
+```
+
+Eso no es un fallo: es la demostración de la guarda. El inspector **rechaza** la dirección
+local, y ese mensaje es justo lo que hay que enseñar.
+
 ## Plan B · Cuando el aula falla
 
 | Problema | Qué hacer | Qué decir |

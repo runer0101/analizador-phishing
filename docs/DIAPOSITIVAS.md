@@ -69,3 +69,21 @@ repositorio `honeypot-casero`.
 - **Solo mira la dirección**: no ve la página
 
 > Conclusión correcta: «esto **merece revisión humana**», no «esto es phishing».
+
+---
+
+## 6 · De reserva: ¿y a dónde lleva? (el inspector)
+
+> Esta no entra en los doce minutos. Se usa solo si preguntan «¿y no podéis abrirlo?».
+
+- El analizador **no abre** el enlace: no avisa al atacante, no expone la máquina, no regala
+  qué enlaces investiga la empresa, y funciona con enlaces ya muertos
+- `phishing-inspector` sí lo abre, **dentro de una jaula**: sin tus archivos, sin HOME, con
+  espacio de procesos propio y con las direcciones privadas y de metadatos **prohibidas**
+- Sigue hasta cinco saltos, detecta bucles, avisa del certificado roto y del cambio de dominio
+- Al final, el veredicto estático del destino: las dos piezas encadenadas
+- Con `scripts/sandbox.sh` se ve la página en un navegador real **sin red**: ejecuta su
+  JavaScript y deja una captura
+
+> La frase: «el estático es el primer filtro, el que no cuesta nada y no toca la red; el
+> inspector es el segundo, y solo para lo que ya interesa».

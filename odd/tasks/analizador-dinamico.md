@@ -32,7 +32,9 @@ Documento vivo: se actualiza con cada tarea cerrada.
   `src/dinamico.rs::descargar_html`, `--guardar-html` en el binario y `scripts/sandbox.sh`
   en dos fases (con red / sin red). Verificado: el JavaScript se ejecuta y la jaula sin red
   no tiene salida (curl dentro devuelve 000).
-- **T4** — documentación, README y material de exposición de la pieza nueva.
+- **T4** — documentación, README y material de exposición de la pieza nueva. **Hecho:**
+  README (cabecera, estructura y conteos), README del honeypot, GUION y CHECKLIST de los dos
+  repositorios, DEMO (demo opcional con plan B), DIAPOSITIVAS (reserva) y PRESENTACION.
 
 ## Log
 

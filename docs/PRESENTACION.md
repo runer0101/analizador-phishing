@@ -6,7 +6,7 @@ repositorios para que todo esté a mano en el stand:
 | Documento | Para qué sirve |
 | --- | --- |
 | [`GUION.md`](GUION.md) | El guion minuto a minuto: qué se dice, cuándo y con qué diapositiva |
-| [`DEMO.md`](DEMO.md) | Paso a paso de las tres demos en vivo y el plan B si el aula falla |
+| [`DEMO.md`](DEMO.md) | Paso a paso de las demos en vivo (la del inspector es opcional) y el plan B si el aula falla |
 | [`Q-A.md`](Q-A.md) | Banco de preguntas del jurado: respuesta corta y respuesta completa |
 | [`DIAPOSITIVAS.md`](DIAPOSITIVAS.md) | El contenido de las diapositivas |
 

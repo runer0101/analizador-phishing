@@ -53,10 +53,29 @@ Diez puntos, verificables en cinco minutos. Márcalos con una línea al lado.
       ```
 
 - [ ] **11. El log de ejemplo está limpio.** El archivo `logs/honeypot-servidor.log` va en el
-      repositorio: no puede contener la ruta de tu equipo.
+      repositorio: no puede contener la ruta de tu equipo. La demo escribe su traza en
+      `logs/demo-servidor.log`, que Git ignora, así que ensayar no ensucia el ejemplo.
+      Para regenerarlo a propósito:
       ```bash
+      TRAZA=logs/honeypot-servidor.log scripts/demo.sh
       grep -n "/home/" logs/honeypot-servidor.log && echo "corregir antes de subirlo"
       ```
+
+## Antes de salir del despacho
+
+Un solo comando, veinte segundos, y dice si algo falla:
+
+```bash
+scripts/verificar.sh
+```
+
+Comprueba el entorno (`cargo`, `curl`, `bwrap`, `python3`), que compila y que las pruebas
+pasan, la demo con sus seis casos, el sitio servido, que el inspector se niega a correr sin
+jaula y no alcanza la red local, que el sandbox renderiza, la demo del honeypot y que los dos
+repositorios están limpios y publicados. Con `--sin-red` omite lo que necesita internet.
+
+Si el equipo de la sala no fuera el suyo, ejecútelo también allí: es la única forma de saber
+que el inspector tiene `bwrap` y que hay un Chromium para el sandbox.
 
 ## Plan B de un vistazo
 
