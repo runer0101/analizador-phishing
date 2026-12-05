@@ -64,7 +64,11 @@ if [ "$?" -eq 2 ]; then ok "error de uso devuelve 2"; else fallo "error de uso n
 
 # ------------------------------------------------------------------ sitio
 titulo "Sitio del navegador"
-PUERTO=8791
+PUERTO=""
+for candidato in 8791 8792 8793 8794 8795; do
+  if ! (exec 3<>"/dev/tcp/127.0.0.1/$candidato") 2>/dev/null; then PUERTO=$candidato; break; fi
+done
+[ -z "$PUERTO" ] && PUERTO=8799
 python3 -m http.server "$PUERTO" --bind 127.0.0.1 --directory "$RAIZ/site" >/dev/null 2>&1 &
 SERVIDOR=$!
 sleep 1
@@ -110,12 +114,15 @@ fi
 if [ -n "${CHROMIUM:-}" ] && [ -x "$CHROMIUM" ]; then
   ok "Chromium encontrado"
   if [ "$CON_RED" -eq 1 ]; then
-    rm -rf /tmp/verif-sandbox
-    if timeout 180 "$RAIZ/scripts/sandbox.sh" "http://httpbingo.org/forms/post" /tmp/verif-sandbox >/tmp/verif-sandbox.txt 2>&1 \
-       && [ -s /tmp/verif-sandbox/pagina.html ] && [ -s /tmp/verif-sandbox/dom.html ] && [ -s /tmp/verif-sandbox/captura.png ]; then
+    probar_sandbox() {
+      rm -rf /tmp/verif-sandbox
+      timeout 180 "$RAIZ/scripts/sandbox.sh" "http://httpbingo.org/forms/post" /tmp/verif-sandbox >/tmp/verif-sandbox.txt 2>&1 \
+        && [ -s /tmp/verif-sandbox/pagina.html ] && [ -s /tmp/verif-sandbox/dom.html ] && [ -s /tmp/verif-sandbox/captura.png ]
+    }
+    if probar_sandbox || probar_sandbox; then
       ok "descarga, renderiza y captura"
     else
-      aviso "el sandbox no completó (ver /tmp/verif-sandbox.txt)"
+      aviso "el sandbox no completó esta vez (depende de red; ver /tmp/verif-sandbox.txt)"
     fi
   fi
 else
